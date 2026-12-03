@@ -1,0 +1,20 @@
+# Sanal ortam ve Python önbelleği
+.venv/
+__pycache__/
+*.pyc
+
+# İndeks: ingest.py ile yeniden oluşturulur
+qdrant_db/
+# Kullanıcı soruları ve geri bildirimler (kişisel veri olabilir)
+kayitlar/
+# Ham test çıktıları; seçilmiş sonuçlar degerlendirme/ klasöründe
+sonuclar/
+# Yerel yedekler
+_yedek_*/
+
+# İşletim sistemi / editör
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
