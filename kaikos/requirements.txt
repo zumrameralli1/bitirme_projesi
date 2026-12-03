@@ -1,0 +1,7 @@
+requests>=2.31
+qdrant-client>=1.10
+# 2.0 sürümü tablo hücrelerindeki boşlukları ve sayıların virgülünü bozuyor (394,66336 -> 39466336); 1.28.2'de sabit
+pymupdf==1.28.2
+python-docx>=1.1
+fastapi>=0.110
+uvicorn>=0.29
