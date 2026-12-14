@@ -103,7 +103,13 @@ def tablo_metni(rows, cells=None):
     baslik_satirlari = []
     while i < len(rows) and len(baslik_satirlari) < 3:
         dolu = [_hucre(c) for c in rows[i] if _hucre(c)]
-        if sum(1 for c in dolu if SAYISAL.match(c)) >= 2:
+        if not dolu:  # başlıkla veri arasındaki boş satır başlık sayılmaz
+            i += 1
+            continue
+        # sayısal hücre (yıl gibi 4 haneli tam sayılar hariç): ilk satırdan sonra veri başladı demektir.
+        # Tek sayı sütunlu tablolarda (ör. "Aylık Hibe: 600", "En Küçük Puan") veri satırı başlık sanılmasın.
+        sayisal = sum(1 for c in dolu if SAYISAL.match(c) and not re.fullmatch(r"(19|20)\d\d", c))
+        if sayisal >= 2 or (sayisal >= 1 and baslik_satirlari):
             break
         baslik_satirlari.append(rows[i]); i += 1
     basliklar = [" ".join(_hucre(r[j]) for r in baslik_satirlari if _hucre(r[j])) for j in range(n)]
@@ -176,6 +182,17 @@ def tablo_metni(rows, cells=None):
     return "\n".join(satirlar)
 
 
+def sahte_tablo(rows):
+    """Girintili madde listesi gibi metin kutularını tablo sanmamak için: satırların çoğunda tek hücre dolu
+    ve hücreler uzun cümleler ise bu bir tablo değil düz metindir (ör. Erasmus ilanındaki ek hibe maddeleri)."""
+    dolu = [r for r in rows if any(c for c in r)]
+    if len(dolu) < 3:
+        return False
+    tek = sum(1 for r in dolu if sum(1 for c in r if c) == 1)
+    hucre = [c for r in dolu for c in r if c]
+    return tek / len(dolu) >= 0.8 and sum(len(c) for c in hucre) / len(hucre) > 40
+
+
 def pdf_oku(yol):
     """PDF'i sayfa sayfa metne çevirir: [(sayfa_no, metin), ...]. Tablolar satır satır yazılır."""
     import pymupdf
@@ -187,7 +204,7 @@ def pdf_oku(yol):
             try:
                 for t in page.find_tables().tables:
                     rows = t.extract()
-                    if len(rows) >= 3 and max(len(r) for r in rows) >= 2:
+                    if len(rows) >= 3 and max(len(r) for r in rows) >= 2 and not sahte_tablo(rows):
                         tablolar.append(t)
             except Exception:
                 tablolar = []
@@ -208,6 +225,35 @@ def pdf_oku(yol):
             if t:
                 sayfalar.append((i, t))
     return sayfalar
+
+
+def _kuyruk(metin, ortusme):
+    """Örtüşme için parçanın son ~ortusme karakteri; kelime ortasından başlamaz (geriye, kelime başına uzatılır)."""
+    if len(metin) <= ortusme:
+        return metin.strip()
+    i = len(metin) - ortusme
+    if not metin[i - 1].isspace():
+        j = max(metin.rfind(" ", i - 40, i), metin.rfind("\n", i - 40, i))
+        i = j + 1 if j != -1 else i
+    return metin[i:].strip()
+
+
+def _giris_ayir(metin, en_fazla=700):
+    """Metnin sonundaki ':' ile biten paragrafları (toplam en_fazla karakter) ayırır: (kalan, giris)."""
+    paragraflar = metin.split("\n\n")
+    giris = []
+    while len(paragraflar) > 1:
+        son = paragraflar[-1].strip()
+        if son.endswith(":") and len(son) + sum(len(g) for g in giris) <= en_fazla:
+            giris.insert(0, paragraflar.pop())
+        elif giris and len(son) <= 80 and not re.search(r"[.!?]$", son):  # girişin hemen üstündeki kısa başlık
+            giris.insert(0, paragraflar.pop())
+            break
+        else:
+            break
+    if not giris:
+        return metin, ""
+    return "\n\n".join(paragraflar), "\n\n".join(g.strip() for g in giris)
 
 
 def parcala(metin, boyut=CHUNK_SIZE, ortusme=CHUNK_OVERLAP):
@@ -234,10 +280,22 @@ def parcala(metin, boyut=CHUNK_SIZE, ortusme=CHUNK_OVERLAP):
         if mevcut and not yeni_bolum and len(mevcut) + len(p) + 2 <= boyut:
             mevcut = f"{mevcut}\n\n{p}"
         else:
-            if mevcut:
+            giris = ""
+            if mevcut and not yeni_bolum:
+                # "...aşağıdaki tabloda yer almaktadır:" gibi iki noktayla biten giriş paragrafları
+                # (ve hemen önlerindeki kısa başlık) parçanın sonunda kalmasın, anlattıkları içerikle aynı parçaya geçsin
+                mevcut, giris = _giris_ayir(mevcut)
+                kalan = re.sub(r"^\[Bölüm: .+?\]\n", "", mevcut).strip()
+                if giris and len(kalan) < 200:  # geriye çok kısa bir şey (ör. "Hibe Miktarları:") kalıyorsa o da girişe katılır
+                    giris = f"{kalan}\n\n{giris}" if kalan else giris
+                    mevcut = ""
+            if mevcut.strip() and mevcut.strip() != bas("").strip():
                 parcalar.append(mevcut)
-            kuyruk = "" if yeni_bolum else (mevcut[-ortusme:] if mevcut else "")
-            mevcut = bas(f"{kuyruk}\n\n{p}" if kuyruk else p)
+            if giris:
+                mevcut = bas(f"{giris}\n\n{p}")
+            else:
+                kuyruk = "" if yeni_bolum else (_kuyruk(mevcut, ortusme) if mevcut else "")
+                mevcut = bas(f"{kuyruk}\n\n{p}" if kuyruk else p)
     if mevcut:
         parcalar.append(mevcut)
     return parcalar
@@ -254,7 +312,16 @@ def _uzun_bol(metin, boyut, ortusme):
         parcalar.append(metin[bas:son].strip())
         if son >= len(metin):
             break
-        bas = max(son - ortusme, bas + 1)
+        yeni = max(son - ortusme, bas + 1)
+        # örtüşme kelimenin/satırın ortasından başlamasın: GERİYE doğru en yakın satır (en fazla 150 karakter)
+        # ya da kelime başına uzatılır; ileri kaydırmak örtüşmeyi kısaltıp cümlenin başını kaybettiriyordu
+        satir = metin.rfind("\n", max(bas + 1, yeni - 150), yeni)
+        bosluk = metin.rfind(" ", max(bas + 1, yeni - 40), yeni)
+        if satir != -1:
+            yeni = satir + 1
+        elif bosluk != -1:
+            yeni = bosluk + 1
+        bas = yeni
     return [p for p in parcalar if p]
 
 

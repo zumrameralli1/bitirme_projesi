@@ -17,9 +17,11 @@ ADAY_K = 20       # vektör aramasında önce bu kadar aday alınır, sonra keli
 MIN_SKOR = 0.45   # en iyi kaynağın benzerliği bunun altındaysa LLM çağrılmaz, yönlendirme yapılır
 SAYI_AGIRLIK = 0.15    # sorudaki sayılar (3,11 gibi) kaynakta birebir geçiyorsa eklenen puan
 KELIME_AGIRLIK = 0.10  # sorudaki anahtar kelimeler kaynakta geçiyorsa eklenen puan
+BASLIK_KISALTMA_AGIRLIK = 0.08  # sorudaki DGS/YKS gibi kısaltma belgenin başlığında geçiyorsa (ör. DGS sorusunda DGS belgesi öne çıksın)
 SKOR_FARKI = 0.12      # en iyi kaynağın puanından bu kadar düşük kalan kaynaklar modele gönderilmez (zayıf, ilgisiz eşleşmeler)
 AYNI_SAYFA_MAX = 3     # aynı belgenin aynı sayfasından en fazla bu kadar parça (uzun yönetmelik sayfalarında 3 gerekebiliyor)
 BENZERLIK_ESIK = 0.85  # kelime kümeleri bu orandan fazla örtüşen parçalardan yalnızca biri alınır (tekrar eden içerik)
+BOLUM_EK_MAX = 4       # bir listenin ('## Bölüm' başlıklı) en az 2 parçası geldiyse aynı bölümden eklenecek en fazla parça
 
 # Kullanıcıların sık kullandığı kısaltmalar: hem vektör aramasına hem kelime eşleşmesine eklenir
 KISALTMALAR = {
@@ -29,8 +31,10 @@ KISALTMALAR = {
     "ÖİDB": "Öğrenci İşleri Daire Başkanlığı", "SKS": "Sağlık Kültür ve Spor Daire Başkanlığı",
     "UİK": "Uluslararası İlişkiler Koordinatörlüğü", "MYO": "Meslek Yüksekokulu",
     "KYK": "Kredi ve Yurtlar", "AKTS": "AKTS kredi", "YÖS": "Yabancı Öğrenci Sınavı",
+    "DGS": "Dikey Geçiş Sınavı", "YKS": "Yükseköğretim Kurumları Sınavı",
 }
-DURAK = set("için ile veya gibi kadar hangi nedir nasıl neler midir mıdır olan olarak bir bu şu var mı mi mu mü kaç ne zaman".split())
+DURAK = set("için ile veya gibi kadar hangi nedir nasıl neler midir mıdır olan olarak bir bu şu var mı mi mu mü kaç ne zaman kim yok her tüm hem ise şey"
+             " miyim mıyım muyum müyüm misin mısın benim nın nin nun nün lık lik luk lük dan den tan ten".split())
 
 SISTEM = """Sen İzmir Bakırçay Üniversitesi'nin bilgi asistanısın. Kullanıcılara Türkçe cevap verirsin.
 
@@ -101,8 +105,12 @@ def soruyu_genislet(soru):
 def _anahtarlar(soru):
     # Sadece ayırt edici sayılar: ondalıklı (3,11) ya da en az 4 haneli (2026, 50.999). "4", "100" gibi sayılar her yerde geçer.
     sayilar = {x for x in re.findall(r"\d+(?:[.,]\d+)*", soru) if re.search(r"[.,]", x) or len(x) >= 4}
-    kelimeler = {_kucuk(w)[:5] for w in re.findall(r"\w+", soru)
-                 if len(w) >= 4 and not w.isdigit() and _kucuk(w) not in DURAK}
+    # Kaba kök: 6+ harfli kelimede ilk 5, daha kısada ilk 4 harf ("stajı" -> "staj", "Erasmus" -> "erasm").
+    # 3 harfli içerik kelimeleri de ("gün", "not", "yaş") ayırt edici olabildiği için alınır.
+    kelimeler = {_kucuk(w)[:5] if len(w) >= 6 else _kucuk(w)[:4] for w in re.findall(r"\w+", soru)
+                 if len(w) >= 3 and not w.isdigit() and _kucuk(w) not in DURAK}
+    # DGS, YKS, YBS gibi 2-3 harfli kısaltmalar da ayırt edicidir (ör. DGS sorusunda YKS belgeleri gelmesin)
+    kelimeler |= {_kucuk(w) for w in re.findall(r"\b[A-ZÇĞİÖŞÜ]{2,4}\b", soru)}
     return sayilar, kelimeler
 
 
@@ -117,6 +125,10 @@ def kaynaklari_getir(soru, k=TOP_K, client=None):
     client = client or qdrant()
     sonuc = client.query_points(COLLECTION, query=vektor, limit=max(k, ADAY_K), with_payload=True).points
     sayilar, kelimeler = _anahtarlar(genis)
+    # yalnızca belge türünü ayıran sınav/kurum kısaltmaları (YBS gibi bölüm adları değil)
+    kisaltmalar = {_kucuk(w) for w in re.findall(r"\b(?:DGS|YKS|YÖS|ALES|KPSS|YDS|YÖKDİL|TYT|AYT)\b", soru, re.I)}
+    if not kisaltmalar and re.search(r"taban puan|başarı sırala", soru, re.I):
+        kisaltmalar = {"yks"}  # sınav adı yoksa "taban puanı" YKS demektir; DGS puanları karışmasın
     if sayilar:
         # Sayı kanalı: tablolarda tüm parçalar birbirine benzediği için vektör araması doğru satırı kaçırabilir.
         # Sorudaki ayırt edici sayıyı (3,11 gibi) metninde birebir içeren parçaları da adaylara ekle.
@@ -127,16 +139,54 @@ def kaynaklari_getir(soru, k=TOP_K, client=None):
                                      query_filter=Filter(must=[FieldCondition(key="metin", match=MatchText(text=x))])).points
             sonuc += [p for p in ek if p.id not in gorulen]
             gorulen |= {p.id for p in ek}
-    if kendi_baglantim:
-        client.close()
     puanli = []
     for p in sonuc:
         metin = _kucuk(p.payload.get("baslik", "") + " " + p.payload.get("metin", ""))
         sayi = sum(1 for x in sayilar if re.search(rf"(?<![\d,.]){re.escape(x)}(?![\d])", metin)) / len(sayilar) if sayilar else 0
         kelime = sum(1 for w in kelimeler if w in metin) / len(kelimeler) if kelimeler else 0
-        puanli.append((p.score + SAYI_AGIRLIK * sayi + KELIME_AGIRLIK * kelime, p.score, p.payload))
+        baslik = _kucuk(p.payload.get("baslik", ""))
+        kisaltma = 1 if any(re.search(rf"(?<!\w){k}(?!\w)", baslik) for k in kisaltmalar) else 0
+        puanli.append((p.score + SAYI_AGIRLIK * sayi + KELIME_AGIRLIK * kelime + BASLIK_KISALTMA_AGIRLIK * kisaltma,
+                       p.score, p.payload))
     puanli.sort(key=lambda x: -x[0])
-    return [(vs, pl) for _, vs, pl in cesitlendir(puanli, k)]
+    secilen = [(vs, pl) for _, vs, pl in cesitlendir(puanli, k)]
+    try:
+        secilen = bolumu_tamamla(secilen, client)
+    finally:
+        if kendi_baglantim:
+            client.close()
+    return secilen
+
+
+def _bolum(metin):
+    """Parçanın ait olduğu '## Bölüm' başlığı ('[Bölüm: X]' öneki ya da '## X' satırı)."""
+    m = re.match(r"\[Bölüm: (.+?)\]\n", metin or "") or re.match(r"##\s*(.+)", metin or "")
+    return m.group(1).strip() if m else None
+
+
+def bolumu_tamamla(secilen, client, en_fazla=BOLUM_EK_MAX):
+    """Uzun listeler (ör. bölüm bölüm Erasmus anlaşmaları) parçalara bölündüğünde arama listenin bir kısmını getirir.
+    Aynı dosyanın aynı bölümünden en az 2 parça seçildiyse, o bölümün seçilmemiş parçaları da sırasıyla eklenir.
+    """
+    from collections import Counter
+    from qdrant_client.models import FieldCondition, Filter, MatchValue
+    sayac = Counter((p.get("dosya"), _bolum(p.get("metin"))) for _, p in secilen)
+    hedefler = [key for key, n in sayac.items() if key[1] and n >= 2]
+    if not hedefler:
+        return secilen
+    gorulen = {(p.get("dosya"), p.get("parca"), p.get("sayfa")) for _, p in secilen}
+    eklenen = []
+    for dosya, bolum in hedefler:
+        noktalar, _ = client.scroll(COLLECTION, scroll_filter=Filter(must=[FieldCondition(key="dosya", match=MatchValue(value=dosya))]),
+                                    limit=1000, with_payload=True, with_vectors=False)
+        adaylar = sorted((n.payload for n in noktalar if _bolum(n.payload.get("metin")) == bolum
+                          and (dosya, n.payload.get("parca"), n.payload.get("sayfa")) not in gorulen),
+                         key=lambda p: (p.get("sayfa") or 0, p.get("parca") or 0))
+        skor = min(s for s, p in secilen if p.get("dosya") == dosya)
+        eklenen += [(skor, p) for p in adaylar[:en_fazla - len(eklenen)]]
+        if len(eklenen) >= en_fazla:
+            break
+    return secilen + eklenen
 
 
 def _kelime_kumesi(metin):
