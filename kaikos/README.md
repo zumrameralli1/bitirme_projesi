@@ -153,6 +153,8 @@ python test_run.py --model qwen3.5:9b --think off
 - `ask.py` → `KISALTMALAR`: YBS, ÇAP, AGNO gibi kısaltmaların açılımı; yenisini buraya ekleyin.
 - `ask.py` → `SKOR_FARKI = 0.12`: en iyi kaynağın puanından bu kadar düşük kalan kaynaklar modele gönderilmez (ör. kütüphane sorusunda YDYO el kitabı).
 - `ask.py` → `AYNI_SAYFA_MAX = 3`, `BENZERLIK_ESIK = 0.85`: aynı sayfadan en fazla 3 parça; metni neredeyse aynı parçalardan yalnızca biri alınır.
+- `ask.py` → `BOLUM_EK_MAX = 4`: uzun listelerde (ör. bölüm bölüm Erasmus anlaşmaları) aynı `## Bölüm` başlığından en az 2 parça geldiyse o bölümün kalan parçaları da (en fazla 4) modele eklenir; liste yarım kalmaz.
+- PDF tablolarında tek sayı sütunu olan tablolar (ör. Erasmus hibe tablosu, DGS puanları) ve başlıkla veri arasındaki boş satırlar doğru okunur. Bu değişiklikten sonra `ingest.py` yeniden çalıştırılmalıdır.
 - Tablolarda birleştirilmiş hücreler (ör. iki sütunu kaplayan "Kapalı") ve tablonun ortasındaki ara başlıklar (ör. "Yaz Dönemi") ayrı ayrı tanınır; satırlar "Yaz Dönemi — Günler: Hafta İçi; Açılış: 09.00; Kapanış: 16.45" biçiminde yazılır. Bu değişiklikten sonra `ingest.py` yeniden çalıştırılmalıdır.
 - `ortak.py` → `NUM_CTX = 8192`: modelin bağlam penceresi. Ollama'nın varsayılanı küçük olabildiği için kaynaklar kesilmesin diye büyütüldü. VRAM yetmezse 4096 yapın.
 - `ortak.py` → `OLLAMA_URL = http://127.0.0.1:11434`: "localhost" yazılmaz; Windows'ta önce IPv6 denendiği için her istekte ~2 sn gecikme yaratıyordu.
@@ -163,6 +165,11 @@ python test_run.py --model qwen3.5:9b --think off
 - PDF tabloları otomatik algılanıp `Sütun: değer; Sütun: değer` satırlarına çevrilir (taban puan, not dönüşüm, katkı payı tabloları).
 - `ask.py` → `SISTEM`: sistem promptu (kaynak gösterme, uydurmama kuralları).
 - `ingest.py` → `CHUNK_SIZE`, `CHUNK_OVERLAP`: değiştirirseniz `ingest.py`'yi tekrar çalıştırın.
+- Parçalama: "…aşağıdaki tabloda yer almaktadır:" gibi iki noktayla biten giriş paragrafları (ve üstlerindeki kısa başlık) anlattıkları tabloyla aynı parçaya konur; örtüşme kelime/satır ortasından başlamaz; gerekirse geriye, satır başına uzatılır (ileri kaydırınca "lisans 150 / önlisans 75 AKTS" gibi cümlelerin başı kayboluyordu).
+- PDF'teki madde işaretli metin kutuları tablo sanılmaz (`sahte_tablo`); tablo diye okununca parçalar bozuluyordu.
+- `ask.py` → `BASLIK_KISALTMA_AGIRLIK = 0.08`: soruda DGS/YKS/ALES gibi sınav adı geçiyorsa başlığında o sınav geçen belgeler öne alınır. Sınav adı yoksa "taban puanı" YKS sayılır (DGS puanları karışmasın).
+- Kelime eşleştirmesi kaba kök kullanır ("stajı" → "staj") ve "gün", "not" gibi 3 harfli kelimeleri de sayar; ek ve soru kelimeleri `DURAK` listesindedir.
+- `envanter.csv`'de durumu "indekslenmeyecek" olan dosyalar indekslenmez (ör. Ulusal Ajans KA131 el kitabı: kurumlara yönelik, öğrenci cevaplarını karıştırıyordu).
 - Model değiştirmek: komutta `--model` ya da ortam değişkeni `$env:LLM_MODEL="qwen3.5:9b"`.
 
 ## Bilinen sınırlar
