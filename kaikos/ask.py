@@ -18,6 +18,9 @@ MIN_SKOR = 0.45   # en iyi kaynağın benzerliği bunun altındaysa LLM çağrı
 SAYI_AGIRLIK = 0.15    # sorudaki sayılar (3,11 gibi) kaynakta birebir geçiyorsa eklenen puan
 KELIME_AGIRLIK = 0.10  # sorudaki anahtar kelimeler kaynakta geçiyorsa eklenen puan
 BASLIK_KISALTMA_AGIRLIK = 0.08  # sorudaki DGS/YKS gibi kısaltma belgenin başlığında geçiyorsa (ör. DGS sorusunda DGS belgesi öne çıksın)
+GRUP_CEZASI = 0.06  # soru hazırlık/YDYO ile ilgili değilse hazırlık belgeleri bu kadar geriye itilir
+GRUP_BELGE = re.compile(r"^(ydyo|dilmer|hazırlık|isteğe bağlı hazırlık|temel ingilizce|ote\b)")  # başlığı böyle başlayan belge "hazırlık belgesi" (küçük harfe çevrilmiş başlık)
+GRUP_SORU = re.compile(r"hazırlık|ydyo|dilmer|yabancı dil|ingilizce|türkçe|oxford|ote\b|muafiyet|proficiency|quiz|kur\b")
 SKOR_FARKI = 0.12      # en iyi kaynağın puanından bu kadar düşük kalan kaynaklar modele gönderilmez (zayıf, ilgisiz eşleşmeler)
 AYNI_SAYFA_MAX = 3     # aynı belgenin aynı sayfasından en fazla bu kadar parça (uzun yönetmelik sayfalarında 3 gerekebiliyor)
 BENZERLIK_ESIK = 0.85  # kelime kümeleri bu orandan fazla örtüşen parçalardan yalnızca biri alınır (tekrar eden içerik)
@@ -140,13 +143,16 @@ def kaynaklari_getir(soru, k=TOP_K, client=None):
             sonuc += [p for p in ek if p.id not in gorulen]
             gorulen |= {p.id for p in ek}
     puanli = []
+    hazirlik_sorusu = bool(GRUP_SORU.search(_kucuk(soru)))
     for p in sonuc:
         metin = _kucuk(p.payload.get("baslik", "") + " " + p.payload.get("metin", ""))
         sayi = sum(1 for x in sayilar if re.search(rf"(?<![\d,.]){re.escape(x)}(?![\d])", metin)) / len(sayilar) if sayilar else 0
         kelime = sum(1 for w in kelimeler if w in metin) / len(kelimeler) if kelimeler else 0
         baslik = _kucuk(p.payload.get("baslik", ""))
         kisaltma = 1 if any(re.search(rf"(?<!\w){k}(?!\w)", baslik) for k in kisaltmalar) else 0
-        puanli.append((p.score + SAYI_AGIRLIK * sayi + KELIME_AGIRLIK * kelime + BASLIK_KISALTMA_AGIRLIK * kisaltma,
+        # Hazırlık sınıfına özel kurallar (ör. %85 devam) genel soruda genel kuralın (yönetmelik) önüne geçmesin
+        grup = GRUP_CEZASI if (not hazirlik_sorusu and GRUP_BELGE.search(baslik)) else 0
+        puanli.append((p.score + SAYI_AGIRLIK * sayi + KELIME_AGIRLIK * kelime + BASLIK_KISALTMA_AGIRLIK * kisaltma - grup,
                        p.score, p.payload))
     puanli.sort(key=lambda x: -x[0])
     secilen = [(vs, pl) for _, vs, pl in cesitlendir(puanli, k)]

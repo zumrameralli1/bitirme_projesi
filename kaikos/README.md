@@ -168,6 +168,7 @@ python test_run.py --model qwen3.5:9b --think off
 - Parçalama: "…aşağıdaki tabloda yer almaktadır:" gibi iki noktayla biten giriş paragrafları (ve üstlerindeki kısa başlık) anlattıkları tabloyla aynı parçaya konur; örtüşme kelime/satır ortasından başlamaz; gerekirse geriye, satır başına uzatılır (ileri kaydırınca "lisans 150 / önlisans 75 AKTS" gibi cümlelerin başı kayboluyordu).
 - PDF'teki madde işaretli metin kutuları tablo sanılmaz (`sahte_tablo`); tablo diye okununca parçalar bozuluyordu.
 - `ask.py` → `BASLIK_KISALTMA_AGIRLIK = 0.08`: soruda DGS/YKS/ALES gibi sınav adı geçiyorsa başlığında o sınav geçen belgeler öne alınır. Sınav adı yoksa "taban puanı" YKS sayılır (DGS puanları karışmasın).
+- `ask.py` → `GRUP_CEZASI = 0.06`: soru hazırlık/YDYO/DİLMER ile ilgili değilse başlığı YDYO, DİLMER, Hazırlık gibi başlayan belgeler geriye itilir; hazırlık sınıfının %85 devam kuralı gibi özel kurallar genel kuralın (yönetmelik: teorik %70, uygulama %80) önüne geçmesin.
 - Kelime eşleştirmesi kaba kök kullanır ("stajı" → "staj") ve "gün", "not" gibi 3 harfli kelimeleri de sayar; ek ve soru kelimeleri `DURAK` listesindedir.
 - `envanter.csv`'de durumu "indekslenmeyecek" olan dosyalar indekslenmez (ör. Ulusal Ajans KA131 el kitabı: kurumlara yönelik, öğrenci cevaplarını karıştırıyordu).
 - Model değiştirmek: komutta `--model` ya da ortam değişkeni `$env:LLM_MODEL="qwen3.5:9b"`.
