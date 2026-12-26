@@ -1,10 +1,10 @@
 # Kaikos – İzmir Bakırçay Üniversitesi için yerel RAG asistanı
 
-Üç alanın (aday öğrenci, öğrenci işleri, kampüs yaşamı) verisini indeksler, sorulara yerel model ile kaynaklı cevap verir, test sorularını otomatik çalıştırır ve web arayüzüyle demo yapılır.
+Beş alanın (aday öğrenci, öğrenci işleri, kampüs yaşamı, bölümler ve fakülteler, genel bilgiler) verisini indeksler, sorulara yerel model ile kaynaklı cevap verir, test sorularını otomatik çalıştırır ve web arayüzüyle demo yapılır.
 
 ```
 Soru → (takip sorusuysa önceki konuşmaya göre tamamlanır) → bge-m3 vektör + sayı/kelime eşleşmesi (hibrit)
-     → Qdrant'tan en iyi 5 parça → Gemma 4 E4B → [n] kaynaklı Türkçe cevap (arayüzde canlı yazılır)
+     → Qdrant'tan en iyi 5 parça + soru belge diline çevrilerek yapılan ek aramalardan en fazla 3 parça → Gemma 4 E4B → [n] kaynaklı Türkçe cevap (arayüzde canlı yazılır)
 ```
 
 ## Arayüz (demo)
@@ -13,11 +13,9 @@ Soru → (takip sorusuysa önceki konuşmaya göre tamamlanır) → bge-m3 vekt�
 pip install -r requirements.txt     # bir kez (fastapi, uvicorn eklendi)
 python servis.py                    # tarayıcıda http://127.0.0.1:8000 açılır
 python servis.py --paylas           # aynı Wi-Fi'deki telefon/bilgisayardan da açılır: http://<IP>:8000 (IP: ipconfig)
-
 ```
 
-.venv\Scripts\Activate.ps1
-python servis.py
+Yeni bir PowerShell penceresinde önce `.venv\Scripts\Activate.ps1` çalıştırılmalıdır. İstatistik paneli: http://127.0.0.1:8000/panel
 
 Ollama açık olmalı. Servis açılınca modeli belleğe yükler (sağ üstte "Model yükleniyor" → "Hazır"); demodan birkaç dakika önce başlatın. `ingest.py` veya `test_run.py` çalıştırmadan önce servisi kapatın (Ctrl+C), çünkü indeksi aynı anda tek program açabilir.
 
@@ -28,27 +26,32 @@ Arayüzdeki özellikler:
 | Canlı yazım (streaming) | Cevap kelime kelime gelir; ilk kelime ~2-3 sn'de görünür |
 | Takip soruları | "Yatay geçiş şartları?" → "Başvuru ne zaman?" anlaşılır; arayüz "Şöyle anladım: …" diye gösterir |
 | Tıklanabilir kaynaklar | Cevaptaki [1] çipine tıklayınca kaynağın ilgili metni ve sayfa linki açılır; atıf yapılmayan kaynaklar katlanır |
-| Uydurmama | Kaynak bulunamazsa model çağrılmaz, Öğrenci İşleri'ne yönlendirilir |
+| Kaynak bağlılığı | Model yalnızca bulunan kaynaklara dayanarak cevap vermeye yönlendirilir; kaynak bulunamazsa model hiç çağrılmaz. Hata riskini azaltır, sıfırlamaz: kaynağı kontrol edin |
+| Selamlaşma | "Merhaba", "teşekkürler", "sen kimsin?" gibi mesajlara belge aranmadan hazır cevap verilir (`ask.py` → `SOHBET`) |
+| Sohbetin korunması | Sayfa yenilenince konuşma kaybolmaz; sekme kapanınca silinir |
 | Durdur | Uzayan cevabı keser, model de üretmeyi bırakır |
-| Beğen / beğenme | `kayitlar/geri_bildirim.jsonl`'a yazılır; yanlış cevapları bulup veriyi düzeltmek için |
+| Beğen / beğenme | Beğenilmeyen cevapta neden (yanlış, eksik, eski, diğer) ve açıklama istenir; `kayitlar/geri_bildirim.jsonl`'a yazılır |
+| İstatistik paneli (`/panel`) | Soru sayısı, beğeni oranı, cevapsız kalanlar, süre, beğenilmeyen cevaplar. Soruları gösterdiği için yalnızca servisin çalıştığı bilgisayardan açılır |
 | Kayıt (log) | Her soru, aranan soru, kaynaklar ve süreler `kayitlar/sorgular.jsonl`'da |
 | KVKK | TC no, telefon, e-posta, öğrenci no kayda maskelenerek yazılır; kullanıcı kişisel bilgi yazarsa uyarı çıkar |
 | Durum göstergesi | Ollama kapalı / model yükleniyor / hazır |
 | Ön ısıtma | Model açılışta belleğe alınır ve 30 dk tutulur (`KEEP_ALIVE`), ilk soru bekletmez |
 | Koyu tema, mobil uyum, klavye erişimi | Enter gönderir, Shift+Enter yeni satır |
 
-Model ayarı `ortak.py` → `UYGULAMA` (final testteki en iyi yapılandırma: `gemma4:e4b`, think off, `gemma-rag`, `v2`). Qwen ile açmak için:
+Model ayarı `ortak.py` → `UYGULAMA` (`gemma4:e4b`, düşünme açık, `gemma-rag`, `v2-dusunme`). Düşünme açıkken cevap ortalama 7-8 saniye, kapalıyken 1-2 saniye sürer (23.12.2026). Hızlı halde açmak için `$env:LLM_THINK="off"`. Qwen ile açmak için:
 ```powershell
-$env:LLM_MODEL="qwen3.5:9b"; $env:LLM_PROFIL="qwen-rag"; python servis.py
+$env:LLM_MODEL="qwen3.5:9b"; $env:LLM_PROFIL="qwen-rag"; $env:LLM_THINK="off"; python servis.py
 ```
 
 | Dosya | Ne yapar |
 |---|---|
 | `servis.py` | Web servisi (FastAPI): arayüz + `/api/sor` (akan cevap) + `/api/durum` + `/api/geri-bildirim` |
-| `web/index.html` | Arayüz (tek dosya, kurulum gerektirmez) |
+| `web/index.html`, `web/panel.html` | Arayüz ve istatistik paneli; yazı tipi `web/varlik/` içinde, internet gerekmez |
+| `istatistik.py` | Panel sayılarını kayıtlardan hesaplar |
 | `ingest.py` | txt + PDF'leri okur, ~1000 karakterlik parçalara böler, vektöre çevirip `qdrant_db/` klasörüne yazar |
 | `ask.py` | Tek soru ya da sohbet modu |
 | `test_run.py` | `sorular.csv` içindeki soruları sorar, sonucu puanlanacak CSV'ye yazar |
+| `test_takip.py` | Takip sorularını (`sorular_takip.csv`) otomatik denetler |
 | `ortak.py` | Ayarlar (model adları, Ollama adresi) |
 | `sorular.csv` | 40 soru + beklenen cevap: aday (1-20) ve öğrenci işleri (21-40); her alanda 6 Geliştirme, 14 Test |
 
@@ -88,7 +91,7 @@ python test_run.py --set test      # 14 kilitli Test sorusu (ayarları bitirince
 python test_run.py --set hepsi
 ```
 
-Beklenen (sadece aday paketi): ~64 dosyadan ~770 parça. İndeksleme birkaç dakika sürer (bge-m3, GPU varsa hızlı).
+Beklenen (tüm klasörler, Aralık 2026): ~196 belgeden ~2660 parça. İndeksleme birkaç dakika sürer (bge-m3, GPU varsa hızlı).
 
 ## Diğer pilot alanların verisini eklemek
 
@@ -99,10 +102,15 @@ python ingest.py --veri "C:\veri\aday_ogrenci_envanter" "C:\veri\ogrenci_isleri"
 python ingest.py --veri "C:\veri\aday_ogrenci_envanter" "C:\veri\ogrenci_isleri" "C:\veri\kampus_yasami"
 ```
 
+Güncel indekste altı klasör vardır: aday öğrenci, öğrenci işleri, `kampus_yasam`, `kampus_yasam_ek`, `bolumler`, `genel_bilgiler`.
+
+
 - Önce `--dry-run`: alan başına dosya/parça sayısını ve atlanan dosyaları (nedeniyle) gösterir.
 - Klasör adı `alan` olarak kaydedilir; cevaplarda ve test CSV'sinde her kaynağın hangi alandan geldiği görünür.
 - **Klasör düzeni serbest:** `envanter.csv` varsa ona göre okunur (aynı sütunlar: dosya, klasor, baslik, birim, kaynak_url, guncel_mi, durum). Yoksa klasör ve alt klasörlerdeki tüm `.txt`, `.md`, `.pdf` dosyaları alınır; `_arsiv` ile başlayan klasörler atlanır. Başlık yoksa dosya adı başlık olur, o yüzden dosya adlarını anlamlı koyun.
 - txt dosyalarının başındaki `KAYNAK: / BAŞLIK: / BİRİM: / SAYFA TARİHİ:` + `---` bloğu varsa okunur (bizim formatımız). Yoksa da çalışır ama cevapta kaynak linki çıkmaz.
+- `envanter.csv` olan klasöre yeni dosya eklenirse envantere de satırı yazılmalıdır; yazılmayanlar indekslenmez, `--dry-run` listesinde görünür.
+- **Kişisel veri:** içinde geçerli bir T.C. kimlik numarası bulunan belge indekslenmez ve listede bildirilir. Bu yalnızca bir güvenlik ağıdır; öğrenci listesi ve kişiye özel belgeleri veri klasörüne koymayın.
 - Aynı PDF iki pakette varsa (ör. katalog) içeriğe bakılarak bir kez indekslenir.
 - Taranmış (metinsiz) PDF'ler "OCR gerekli" diye atlanır.
 - Windows Not Defteri ile kaydedilmiş Türkçe txt'ler (ANSI/cp1254) de doğru okunur.
@@ -143,13 +151,16 @@ python test_run.py --model qwen3.5:9b --think off
 
 `sure_sn` otomatik dolar. Model karşılaştırmasında bu 4 sütunun ortalaması + ortalama süre yeterli.
 
-**Kural:** Ayar yaparken (prompt, eşik, parça boyutu) yalnızca Geliştirme setine bakın. Test setini en sonda, her model için bir kez çalıştırın.
+**Kural:** Ayar yaparken (prompt, eşik, parça boyutu) yalnızca Geliştirme setine bakın. Test setini en sonda, her model için bir kez çalıştırın. `sorular_son_test.csv` 23.12.2026'ya kadar böyle tutuldu; o gün 4 hatasına bakılarak düzeltme yapıldığı için artık o da regresyon setidir.
 
 ## Ayarlanabilecekler
 
 - `ask.py` → `MIN_SKOR = 0.45`: en iyi kaynağın benzerliği bunun altındaysa model hiç çağrılmaz, Öğrenci İşleri'ne yönlendirilir. CSV'deki `en_iyi_skor` sütununa bakın: Cevapsız sorularda skor düşük, cevaplılarda yüksekse eşiği aralarına çekin.
 - `ask.py` → `TOP_K = 5`: modele giden parça sayısı.
+- `ask.py` → `EK_KAYNAK = 3`, `EN_FAZLA_KAYNAK = 10`, `ESANLAM`, `ARAMA_PROMPT`: model soruyu önce belge diliyle 1-3 arama cümlesine çevirir (düşünme açıkken), bulunan yeni parçalar sona eklenir. `ESANLAM` öğrenci dilini belge diline bağlar (harç → katkı payı).
+- `ingest.py` → `maddelere_ayir()`: yönetmelik ve yönergeler madde madde bölünür, her parçanın başında `Madde 31: Yaz okulu` gibi başlığı yazar.
 - `ask.py` → `ADAY_K = 20`, `SAYI_AGIRLIK`, `KELIME_AGIRLIK`: hibrit arama. Önce 20 aday vektörle bulunur, sonra sorudaki ayırt edici sayılar (3,11 / 394,66336) ve kelimeler kaynakta geçiyorsa öne alınır.
+- `ask.py` → `SINAV_TAKVIMI`: "Finallere kaç gün kaldı?" sorusunda günü kod hesaplar; **her yeni akademik takvimde güncellenmelidir**. Vize/final geçme hesabı ve AGNO karşılaştırması da (`gecme_hesabi`, `ortalama_karsilastir`) kodda yapılıp modele verilir, çünkü küçük model sayı karşılaştırmada hata yapabiliyor.
 - `ask.py` → `KISALTMALAR`: YBS, ÇAP, AGNO gibi kısaltmaların açılımı; yenisini buraya ekleyin.
 - `ask.py` → `SKOR_FARKI = 0.12`: en iyi kaynağın puanından bu kadar düşük kalan kaynaklar modele gönderilmez (ör. kütüphane sorusunda YDYO el kitabı).
 - `ask.py` → `AYNI_SAYFA_MAX = 3`, `BENZERLIK_ESIK = 0.85`: aynı sayfadan en fazla 3 parça; metni neredeyse aynı parçalardan yalnızca biri alınır.
@@ -175,9 +186,12 @@ python test_run.py --model qwen3.5:9b --think off
 
 ## Bilinen sınırlar
 
+- Adı `_ozeti.txt` ile biten 7 belge okulun metni değildir; proje ekibinin yönetmelik, yönerge ve sayfalardan çıkardığı özetlerdir. Dayandığı maddeler içlerinde yazar, başlıklarında "özet" yazar. Okuldan alınan belgeler değiştirilmemiştir.
 - Envanterde "OCR gerekli", "metin bozuk" ve "arşiv" işaretli dosyalar indekslenmez (şu an 4 dosya; `--dry-run` listeler).
-- PDF'lerdeki tablolar düz metne dönüşür; taban puan tablosu gibi sorularda satırlar karışabilir. Sorun çıkarsa sonraki adımda Docling'e geçilecek.
-- Reranker yok (sıradaki iyileştirme).
+- Model bazen kaynaktaki bilgileri yanlış birleştirebilir (ör. bir akademisyeni başka bölümün kadrosunda göstermek). Cevaplar resmi bilgi yerine geçmez.
+- Veri elle toplanmıştır; sitede değişen yönetmelik, takvim veya kadro bilgisi kendiliğinden güncellenmez.
+- Karmaşık PDF tablolarında satırlar karışabilir.
+- Reranker yok; test sonuçları yeterli olduğu için ek gecikme ve bellek maliyeti göze alınmadı.
 - `qdrant_db/` klasörünü silmek indeksi sıfırlar. Aynı anda iki script çalışırsa Qdrant "already accessed" hatası verir; birini kapatın.
 
 
@@ -188,9 +202,9 @@ python test_run.py --model qwen3.5:9b --think off
 | Seçenek | Değerler | Ne yapar |
 |---|---|---|
 | `--model` | `gemma4:e4b`, `qwen3.5:9b`, ... | Ollama model adı |
-| `--think` | `on` / `off` / `yok` | Düşünme modu. Ollama'da Qwen için varsayılan açık olabilir; `off` önerilir |
+| `--think` | `on` / `off` / `yok` | Düşünme modu. Uygulama Gemma'yı `on` ile kullanır; Qwen için `off` önerilir |
 | `--profil` | `varsayilan`, `qwen-rag`, `qwen-instruct`, `qwen-thinking`, `deepseek-r1` | Örnekleme ayarları (`ortak.py` → `PROFILLER`) |
-| `--prompt` | `ayrintili`, `v2`, `v2-en`, `sade` | Sistem promptu (`ask.py` → `PROMPTLAR`) |
+| `--prompt` | `ayrintili`, `v2`, `v2-dusunme`, `v2-en`, `sade` | Sistem promptu (`ask.py` → `PROMPTLAR`) |
 
 Çıktı dosyasının adı bu seçenekleri içerir; hangi denemenin hangi ayarla yapıldığı karışmaz.
 
@@ -204,12 +218,34 @@ Sonra Ollama'yı sağ alttaki simgeden kapatıp yeniden açın ve yeni bir Power
 **Veri hazırlığı:** `## Başlık` satırları bölüm başlığı sayılır ve bölüm ortasından başlayan parçaların başına `[Bölüm: ...]` eklenir (ör. takvimde Güz/Bahar ayrımı). Bu değişiklikten sonra `ingest.py` yeniden çalıştırılmalıdır.
 
 
-## Final değerlendirme seti (`sorular_final.csv`)
+## Değerlendirme setleri
 
-Ayar yaparken hiç kullanılmamış 40 soru: kampüs yaşamı 17, öğrenci işleri 12, aday 11. Soru türleri: doğrudan, tablo, tarih, liste, koşullu/istisna, süreç, çok parçalı ve **kaynaklarda olmayan** (cevapsız, kısmi, kişisel, görüş) sorular. Her beklenen cevabın sonunda dayandığı belge yazılıdır.
+| Dosya | Soru | Ne için |
+|---|---|---|
+| `sorular.csv` | 40 | İlk geliştirme ve test seti |
+| `sorular_final.csv` | 40 | Kasım 2026'da Gemma ve Qwen karşılaştırması. Sonradan F11, F17 ve F32'ye bakılarak ayar yapıldığı, F05 ve F36'nın beklenen cevabı yeni veriye göre güncellendiği için artık **regresyon** setidir |
+| `sorular_yeni_veri.csv` | 40 | Bölüm, fakülte, genel bilgi ve Erasmus verisi eklenince yazıldı |
+| `sorular_son_test.csv` | 60 | Geniş kapsamlı son test (19.12.2026 ve 22.12.2026: 56/60). Bazı konular önceki setlerle örtüşür, tam bağımsız değildir. 23.12.2026'dan beri regresyon setidir |
+| `sorular_zor.csv` | 138 | Yanlış varsayım, itiraz, konu dışı, kişisel bilgi, yönlendirme denemesi ve bozuk girdi; `python test_zor.py`, BAK satırları elle okunur |
+| `sorular_takip.csv` | 14 | Takip soruları; `python test_takip.py` ile otomatik denetlenir |
+| `kor_test_1.txt`, `kor_test.txt` | 37 + 40 | Kör test: sorular sistemi ayarlayana gösterilmeden, ayarlar dondurulduktan sonra birer kez çalıştırıldı; `python test_kor.py` (`kor_test.txt`'yi okur) |
+
+**23.12.2026 sonuçları** (Gemma 4 E4B, düşünme açık; puanlar tek kişilik ön değerlendirmedir):
+
+| Set | Sonuç | Not |
+|---|---|---|
+| Kör test, ilk çalıştırma | 27/36 (%75) | Sistemin görmediği sorular; gerçek kullanıma en yakın ölçüm. Bir soru, cevabı içinde yazdığı için sayılmadı |
+| Kör test soruları, düzeltmelerden sonra | 34/36 | Artık kör değildir; düzeltmeler bu hatalara bakılarak yapıldı |
+| İkinci kör test, ilk çalıştırma | 56/80 (%70) | 40 yeni ve daha zor soru, 0-2 ölçeği; kiti sistemi ayarlamayan bir arkadaş hazırladı |
+| Final + son test + yeni veri (regresyon) | 138,5/140 | Bu setlerin hatalarına bakılarak ayar yapıldı |
+| Takip soruları | 14/14 | |
+
+Düşünme modu karşılaştırması (110 zor soru): otomatik denetlenen 73 soruda kapalı 73, açık 72 doğru; ortanca süre 1,4 ve 6,1 saniye.
 
 ```powershell
-python test_run.py --sorular sorular_final.csv --set hepsi --model gemma4:e4b --think off --profil gemma-rag --prompt v2
+python test_run.py --sorular sorular_final.csv --set hepsi --model gemma4:e4b --think on --profil gemma-rag --prompt v2-dusunme   # uygulamadaki ayar
+python test_run.py --sorular sorular_final.csv --set hepsi --model gemma4:e4b --think off --profil gemma-rag --prompt v2            # Kasım-Aralık ölçümleri
 python test_run.py --sorular sorular_final.csv --set hepsi --model qwen3.5:9b --think off --profil qwen-rag --prompt v2
 ```
-Bu sette ayar değiştirilmez; sonuçlar rapordaki nihai karşılaştırmadır.
+
+Seçilmiş sonuçlar `degerlendirme/` klasöründedir.

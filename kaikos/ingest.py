@@ -16,6 +16,7 @@ import time
 CHUNK_SIZE = 1000      # karakter
 CHUNK_OVERLAP = 150    # karakter
 MIN_PARCA = 60         # bundan kısa parçalar (sayfa başlığı, sayfa no) atılır
+MIN_PARCA_OKUL = 20    # okul sitesinden alınan metinlerde sınır: "dahili 11141" gibi kısa bilgiler kaybolmasın
 
 # Envanterde bu durumlar indekse alınmaz
 ATLA = ("arşiv", "indekslenmeyecek", "OCR gerekli", "metin bozuk")
@@ -227,6 +228,50 @@ def pdf_oku(yol):
     return sayfalar
 
 
+# "Yaz okulu\nMADDE 31 - (1) ..." ya da "Yaz okulu MADDE 31 – (1) ..." (isteğe bağlı "EK"/"GEÇİCİ")
+_MADDE = re.compile(r"(?:^|(?<=\n))(?P<ayni>[^\n]{0,110}?)(?P<tur>EK |GEÇİCİ |Ek |Geçici )?(?:MADDE|Madde) ?(?P<no>\d{1,3}) ?[-–—:.]? ?(?=[-–—(A-ZÇĞİÖŞÜ])")
+
+
+def _madde_adi(satir):
+    """Madde başlığı olabilecek kısa satır; cümle sonu, fıkra veya sayfa no ise boş."""
+    satir = satir.strip(" -–—*#\t")
+    if not 3 <= len(satir) <= 110 or re.search(r"[.;:,]$", satir) or re.match(r"[(\d•*]|[a-zçğıöşü]{1,2}\)", satir) or satir.isupper():
+        return ""
+    return satir
+
+
+def maddelere_ayir(sayfalar):
+    """Yönetmelik ve yönergelerde her maddeyi '## Madde 31: Yaz okulu' başlığı altına alır.
+
+    Böylece parcala() maddeleri birbirine karıştırmaz ve uzun maddenin her parçasının başına hangi kurala ait olduğunu yazar.
+    Sayfa ortasında devam eden madde sonraki sayfada da aynı başlığı alır. Madde yapısı olmayan belgeye dokunmaz.
+    """
+    if len({m.group("no") for _, t in sayfalar for m in _MADDE.finditer(t)}) < 4:
+        return sayfalar
+    sonuc, son = [], ""
+    for no, t in sayfalar:
+        yeni, konum = [], 0
+        for m in _MADDE.finditer(t):
+            ad, bas = _madde_adi(m.group("ayni")), m.start()
+            if m.group("ayni").strip() and not ad:
+                continue  # cümle içinde geçen madde numarası
+            if not ad:  # başlık bir üst satırda
+                onceki = t.rfind("\n", 0, len(t[:bas].rstrip())) + 1  # aradaki boş satırlar atlanır
+                ad = _madde_adi(t[onceki:bas]) if bas > 0 and onceki >= konum else ""
+                bas = onceki if ad else bas
+            onceki_metin = t[konum:bas].strip()
+            if onceki_metin:
+                yeni.append(f"## {son}\n{onceki_metin}" if son else onceki_metin)
+            tur = (m.group("tur") or "").strip().capitalize()
+            son = f"{tur + ' ' if tur else ''}Madde {m.group('no')}" + (f": {ad}" if ad else "")
+            konum = bas
+        kalan = t[konum:].strip()
+        if kalan:
+            yeni.append(f"## {son}\n{kalan}" if son else kalan)
+        sonuc.append((no, "\n\n".join(yeni)))
+    return sonuc
+
+
 def _kuyruk(metin, ortusme):
     """Örtüşme için parçanın son ~ortusme karakteri; kelime ortasından başlamaz (geriye, kelime başına uzatılır)."""
     if len(metin) <= ortusme:
@@ -301,7 +346,82 @@ def parcala(metin, boyut=CHUNK_SIZE, ortusme=CHUNK_OVERLAP):
     return parcalar
 
 
+def _bolumleri_birlestir(metin, boyut=CHUNK_SIZE):
+    """Web sayfalarındaki çok kısa bölümler ('## Oda' + 'B213') tek başına parça olmasın: sığdığı sürece yanındakiyle birleşir.
+
+    Birleşen metin tek parçaya sığdığı için bir bölümün etiketi başka bölümün devamına yapışmaz.
+    """
+    parcalar = [p.strip() for p in re.split(r"\n(?=##\s)", "\n" + metin) if p.strip()]
+    sonuc = []
+    for p in parcalar:
+        if sonuc and p.startswith("## "):
+            onceki = sonuc[-1]
+            yalniz_baslik = onceki.startswith("## ") and "\n" not in onceki
+            if len(onceki) + len(p) + 2 <= boyut - 50 and (len(onceki) < 250 or len(p) < 120):
+                sonuc[-1] = onceki + "\n\n" + p[3:]
+                continue
+            if yalniz_baslik and len(onceki) < 90:
+                sonuc[-1] = f"{onceki} > {p[3:]}"
+                continue
+        sonuc.append(p)
+    return "\n\n".join(sonuc)
+
+
+_SAYFA = re.compile(r"(?m)^\[\[SAYFA (\d+)\]\][ \t]*\n?")
+
+
+def okul_metni(govde):
+    """_yerel/derle.py'nin yazdığı metni [(sayfa_no, metin), ...] yapar: sayfa numarası, madde ve bölüm başlıkları korunur."""
+    p = _SAYFA.split(govde)
+    sayfalar = [(None, p[0].strip())] if p[0].strip() else []
+    sayfalar += [(int(p[i]), p[i + 1].strip()) for i in range(1, len(p) - 1, 2) if p[i + 1].strip()]
+    birlesik = []
+    for no, t in sayfalar:  # sunum gibi az yazılı sayfalar bir öncekine eklenir
+        if birlesik and len(birlesik[-1][1]) < 450 and len(birlesik[-1][1]) + len(t) < 2 * CHUNK_SIZE:
+            birlesik[-1] = (birlesik[-1][0] or no, birlesik[-1][1] + "\n\n" + t)
+        else:
+            birlesik.append((no, t))
+    if len({m.group("no") for _, t in birlesik for m in _MADDE.finditer(t)}) >= 4:
+        return maddelere_ayir([(no, re.sub(r"(?m)^## ", "", t)) for no, t in birlesik])
+    sonuc, son = [], ""
+    for no, t in birlesik:
+        if son and not t.startswith("## ") and len(birlesik) > 1:
+            t = f"## {son}\n{t}"
+        b = re.findall(r"(?m)^## (.+)$", t)
+        son = re.sub(r" \(devam\)$", "", b[-1].strip())[:150] if b else son
+        sonuc.append((no, _bolumleri_birlestir(t)))
+    return sonuc
+
+
+def _tablo_mu(metin):
+    """Her satırı ayrı kayıt olan metin mi (okul listeleri, tablolar)? "A | B | C" ya da "No: 1; Ülke: ...; Bölümler: ..." satırları."""
+    satirlar = [x for x in metin.split("\n") if x.strip() and not x.startswith("## ")]
+    return len(satirlar) >= 3 and sum(" | " in x or len(re.findall(r"(?:^|; )[^;:|]{1,60}: ", x)) >= 2 for x in satirlar) >= 0.7 * len(satirlar)
+
+
+def _tablo_bol(metin, boyut, ortusme):
+    """Tablo satırı ortadan bölünmez: yarım kalan satırda üniversitenin adı bir parçada, bölümleri öbür parçada kalıyor, model de yanlış satırla eşleştiriyordu."""
+    parcalar, mevcut = [], []
+    for satir in metin.split("\n"):
+        if not satir.strip():
+            continue
+        if mevcut and sum(len(x) + 1 for x in mevcut) + len(satir) > boyut:
+            parcalar.append("\n".join(mevcut))
+            mevcut = [mevcut[-1]] if len(mevcut) > 1 and len(mevcut[-1]) <= ortusme else []
+        if len(satir) > boyut:  # tek başına sığmayan satır
+            if mevcut:
+                parcalar.append("\n".join(mevcut)); mevcut = []
+            parcalar.extend(_uzun_bol(satir, boyut, ortusme))
+            continue
+        mevcut.append(satir)
+    if mevcut:
+        parcalar.append("\n".join(mevcut))
+    return parcalar
+
+
 def _uzun_bol(metin, boyut, ortusme):
+    if _tablo_mu(metin):
+        return _tablo_bol(metin, boyut, ortusme)
     parcalar, bas = [], 0
     while bas < len(metin):
         son = min(bas + boyut, len(metin))
@@ -368,6 +488,15 @@ def _ad_duzelt(ad):
     return unicodedata.normalize("NFC", ad)
 
 
+def tc_kimlik_var(metin):
+    """Metinde geçerli (denetim haneleri tutan) bir T.C. kimlik numarası var mı? Kişisel belge indekse girmesin (KVKK)."""
+    for m in re.findall(r"(?<!\d)[1-9]\d{10}(?!\d)", metin):
+        d = [int(c) for c in m]
+        if (sum(d[0:9:2]) * 7 - sum(d[1:8:2])) % 10 == d[9] and sum(d[:10]) % 10 == d[10]:
+            return True
+    return False
+
+
 def _dosya_hash(yol):
     h = hashlib.md5()
     with open(yol, "rb") as f:
@@ -387,6 +516,15 @@ def _envantersiz_tara(veri_klasoru):
     return satirlar
 
 
+_TARIH_SATIRI = re.compile(r"^\d{1,2}(?: \w+)?(?: 20\d\d)?(?: – \d{1,2} \w+)?(?: 20\d\d)?$")
+
+
+def dagilmis_takvim(metin):
+    """Hazırlık el kitabındaki takvim sayfaları: tarih ve olay ayrı satırlara dağılmış, hangisi hangisinin belli değil.
+    Aynı takvimin temiz hali ayrı belge olarak indekste olduğu için bu parçalar alınmaz."""
+    return ("Quiz (" in metin or "AKADEMİK TAKVİMİ" in metin) and sum(bool(_TARIH_SATIRI.match(s.strip())) for s in metin.split("\n")) >= 5
+
+
 def belgeleri_topla(veri_klasorleri):
     """Bir ya da birden çok veri klasörünü okur. Her klasörün adı 'alan' olarak kaydedilir."""
     if isinstance(veri_klasorleri, str):
@@ -396,8 +534,13 @@ def belgeleri_topla(veri_klasorleri):
         alan = os.path.basename(os.path.normpath(veri_klasoru))
         if os.path.exists(os.path.join(veri_klasoru, "envanter.csv")):
             satirlar = oku_envanter(veri_klasoru)
+            # Klasöre sonradan eklenip envantere yazılmayan belge sessizce kaybolmasın
+            kayitli = {(r.get("dosya") or "").strip() for r in satirlar}
+            for kok, altlar, dosyalar in os.walk(veri_klasoru):
+                altlar[:] = [x for x in altlar if not x.startswith("_arsiv")]
+                atlanan += [(alan, d, "envanter.csv'de satırı yok") for d in sorted(dosyalar)
+                            if d.lower().endswith(DESTEKLENEN) and d not in kayitli]
         else:
-            print(f"  ! {alan}: envanter.csv yok, klasördeki tüm txt/md/pdf dosyaları alınıyor")
             satirlar = _envantersiz_tara(veri_klasoru)
         for r in satirlar:
             dosya = (r.get("dosya") or "").strip()
@@ -409,7 +552,7 @@ def belgeleri_topla(veri_klasorleri):
             yol = os.path.join(veri_klasoru, r.get("klasor", "") or "", dosya)
             if not os.path.exists(yol):
                 atlanan.append((alan, dosya, "dosya bulunamadı")); continue
-            if HARIC_DESEN.search(dosya):
+            if HARIC_DESEN.search(dosya) and not os.path.exists(os.path.join(os.path.dirname(os.path.normpath(veri_klasoru)), "_liste.csv")):
                 atlanan.append((alan, dosya, "test sorusu dosyası, bilerek dışarıda")); continue
             if dosya.lower().endswith(GORSEL):
                 atlanan.append((alan, dosya, "görsel: içeriği txt'ye aktarılmalı")); continue
@@ -419,6 +562,7 @@ def belgeleri_topla(veri_klasorleri):
             if h in gorulen:  # aynı dosya iki pakette varsa bir kez indekslenir
                 atlanan.append((alan, dosya, f"tekrar: {gorulen[h]} ile aynı")); continue
             gorulen[h] = f"{alan}/{dosya}"
+            belge_basi = len(kayitlar)
             ortak = {
                 "alan": alan, "dosya": dosya,
                 "baslik": r.get("baslik") or _ad_duzelt(os.path.splitext(dosya)[0]).replace("_", " "),
@@ -430,19 +574,32 @@ def belgeleri_topla(veri_klasorleri):
                 ortak["url"] = ortak["url"] or meta.get("KAYNAK", "")
                 ortak["baslik"] = r.get("baslik") or meta.get("BAŞLIK") or ortak["baslik"]
                 ortak["birim"] = ortak["birim"] or meta.get("BİRİM", "")
-                ortak["tarih"] = meta.get("SAYFA TARİHİ", "")
-                for j, p in enumerate(x for x in parcala(govde) if len(x) >= MIN_PARCA):
-                    kayitlar.append({**ortak, "sayfa": None, "parca": j, "metin": p})
+                ortak["tarih"] = re.sub(r"[;,]?\s*\d\d\.\d\d\.20\d\d tarihinde alındı", "", meta.get("SAYFA TARİHİ", "")).strip()  # bizim indirdiğimiz gün belgenin tarihi değildir
+                ortak["guncel_mi"] = ortak["guncel_mi"] or meta.get("GÜNCELLİK", "")
+                ortak["kapsam"], ortak["grup"] = meta.get("KAPSAM", ""), meta.get("GRUP", "")  # hangi bölümün, ne tür belge
+                if meta.get("DÜZEN") == "okul":
+                    parcalar = [(no, x) for no, t in okul_metni(govde) for x in parcala(t)]
+                    uzunlar = [(no, x) for no, x in parcalar if len(re.sub(r"^\[Bölüm: .+?\]\n", "", x)) >= MIN_PARCA_OKUL] or parcalar[:1]
+                    # metni sonraki parçada '[Bölüm: ...]' etiketiyle süren yalnız başlıklar tek başına parça olmaz
+                    uzunlar = [(no, x) for i, (no, x) in enumerate(uzunlar) if not (re.fullmatch(r"## [^\n]+", x) and i + 1 < len(uzunlar) and uzunlar[i + 1][1].startswith(f"[Bölüm: {x[3:].strip()}]"))]
+                    for j, (no, p) in enumerate(uzunlar):
+                        kayitlar.append({**ortak, "sayfa": no, "parca": j, "metin": p})
+                else:
+                    for j, p in enumerate(x for x in parcala(govde) if len(x) >= MIN_PARCA):
+                        kayitlar.append({**ortak, "sayfa": None, "parca": j, "metin": p})
             elif dosya.lower().endswith(".docx"):
                 for j, p in enumerate(x for x in parcala(docx_oku(yol)) if len(x) >= MIN_PARCA):
                     kayitlar.append({**ortak, "sayfa": None, "parca": j, "metin": p})
             else:
                 n0 = len(kayitlar)
-                for sayfa, t in pdf_oku(yol):
-                    for j, p in enumerate(x for x in parcala(t) if len(x) >= MIN_PARCA):
+                for sayfa, t in maddelere_ayir(pdf_oku(yol)):
+                    for j, p in enumerate(x for x in parcala(t) if len(x) >= MIN_PARCA and not dagilmis_takvim(x)):
                         kayitlar.append({**ortak, "sayfa": sayfa, "parca": j, "metin": p})
                 if len(kayitlar) == n0:
                     atlanan.append((alan, dosya, "PDF'ten metin çıkmadı (taranmış olabilir, OCR gerekli)"))
+            if any(tc_kimlik_var(k["metin"]) for k in kayitlar[belge_basi:]):
+                del kayitlar[belge_basi:]
+                atlanan.append((alan, dosya, "KİŞİSEL VERİ: T.C. kimlik no içeriyor, indekslenmedi"))
     return kayitlar, atlanan
 
 
@@ -450,7 +607,7 @@ def yaz_qdrant(kayitlar):
     from qdrant_client.models import Distance, PointStruct, VectorParams
     from ortak import COLLECTION, VECTOR_SIZE, embed, qdrant
 
-    client = qdrant()
+    client = qdrant(ham=True)
     if client.collection_exists(COLLECTION):
         client.delete_collection(COLLECTION)
     client.create_collection(COLLECTION, vectors_config=VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE))
@@ -462,7 +619,8 @@ def yaz_qdrant(kayitlar):
         # Başlığı da vektöre kat: "Belge: ... \n metin"
         vekt = embed([f"{k['baslik']}\n{k['metin']}" for k in grup])
         client.upsert(COLLECTION, points=[PointStruct(id=i + n, vector=v, payload=k) for n, (k, v) in enumerate(zip(grup, vekt))])
-        print(f"  {min(i + adim, len(kayitlar))}/{len(kayitlar)} parça yazıldı ({time.time() - t0:.0f} sn)")
+        n, gecen = min(i + adim, len(kayitlar)), time.time() - t0
+        print(f"  {n}/{len(kayitlar)} parça yazıldı ({gecen:.0f} sn, kalan yaklaşık {gecen / n * (len(kayitlar) - n) / 60:.0f} dk)")
     client.close()
 
 
@@ -501,6 +659,8 @@ def main():
         print(f"\nParça uzunluğu: ort {sum(uzunluk) // len(uzunluk)}, en kısa {min(uzunluk)}, en uzun {max(uzunluk)}")
         return
     yaz_qdrant(kayitlar)
+    import turkce
+    turkce.kaydet([f"{k['baslik']}\n{k['metin']}" for k in kayitlar])  # Türkçe harfsiz yazılan soruları düzeltme sözlüğü
     print("Bitti.")
 
 

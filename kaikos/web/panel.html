@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaikos istatistikleri</title>
+<style>
+@font-face{font-family:"Instrument Sans"; src:url("/varlik/instrument-sans-latin-ext-wght-normal.woff2") format("woff2"); font-weight:400 700; unicode-range:U+0100-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0}
+@font-face{font-family:"Instrument Sans"; src:url("/varlik/instrument-sans-latin-wght-normal.woff2") format("woff2"); font-weight:400 700; unicode-range:U+0000-00FF, U+0131, U+2000-206F, U+20AC, U+2212}
+:root{--zemin:#F4F7F7; --yuzey:#FFFFFF; --murekkep:#132328; --soluk:#56686F; --cizgi:#D9E3E4; --patina:#1F7A6A; --iz:#E2F0EC; color-scheme:light}
+:root[data-theme="dark"]{--zemin:#0E171A; --yuzey:#14222A; --murekkep:#E2EBED; --soluk:#93A6AC; --cizgi:#243740; --patina:#5FC2AD; --iz:#16332E; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0; background:var(--zemin); color:var(--murekkep); font:16px/1.5 "Instrument Sans",system-ui,"Segoe UI",sans-serif}
+.sayfa{width:min(62rem, calc(100% - 2rem)); margin:0 auto; padding:1.75rem 0 3rem}
+.ust{display:flex; align-items:baseline; justify-content:space-between; gap:1rem; margin-bottom:1.5rem}
+h1{font-size:1.5rem; font-weight:600; letter-spacing:-.015em; margin:0}
+h2{font-size:1rem; font-weight:600; margin:0 0 .9rem}
+a{color:var(--patina)}
+.kutu{background:var(--yuzey); border:1px solid var(--cizgi); border-radius:14px; padding:1.1rem 1.2rem}
+.sayilar{display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin-bottom:1rem}
+.sayilar .ad{color:var(--soluk); font-size:.875rem}
+.sayilar .deger{font-size:2rem; font-weight:600; letter-spacing:-.02em; line-height:1.25}
+.sayilar .alt{color:var(--soluk); font-size:.8125rem}
+.iki{display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-top:1rem; align-items:start}
+.iki > *{min-width:0}
+.gunler{display:flex; align-items:flex-end; gap:2px; height:9rem; border-bottom:1px solid var(--cizgi)}
+.gun{flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; position:relative}
+.gun i{display:block; width:min(100%, 24px); background:var(--patina); border-radius:4px 4px 0 0}
+.gun .n{font-size:.75rem; color:var(--soluk); font-variant-numeric:tabular-nums}
+.gun:hover, .gun:focus-visible{background:var(--iz); outline:0}
+.gun .ipucu{display:none; position:absolute; bottom:calc(100% + .25rem); left:50%; transform:translateX(-50%); white-space:nowrap; background:var(--murekkep); color:var(--zemin); font-size:.75rem; padding:.25rem .5rem; border-radius:6px; z-index:1}
+.gun:hover .ipucu, .gun:focus-visible .ipucu{display:block}
+.gun:first-child .ipucu{left:0; transform:none} .gun:last-child .ipucu{left:auto; right:0; transform:none}
+.eksen{display:flex; justify-content:space-between; color:var(--soluk); font-size:.75rem; margin-top:.35rem}
+.satir{margin:.65rem 0}
+.satir div{display:flex; justify-content:space-between; gap:1rem; font-size:.875rem}
+.satir b{font-weight:500; font-variant-numeric:tabular-nums}
+.satir i{display:block; height:8px; background:var(--patina); border-radius:0 4px 4px 0; margin-top:.25rem}
+ul{list-style:none; margin:0; padding:0}
+li{padding:.55rem 0; border-top:1px solid var(--cizgi); font-size:.9375rem; overflow-wrap:anywhere}
+li:first-child{border-top:0; padding-top:0}
+li small{display:block; color:var(--soluk); font-size:.8125rem}
+.bos{color:var(--soluk); font-size:.9375rem; margin:0}
+@media (max-width:760px){.sayilar{grid-template-columns:1fr 1fr} .iki{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="sayfa">
+  <div class="ust"><h1>Kaikos istatistikleri</h1><a href="/">Asistana dön</a></div>
+  <div id="icerik"><p class="bos">Yükleniyor…</p></div>
+</div>
+<script>
+(async () => {
+  "use strict";
+  let tema = null;
+  try { tema = localStorage.getItem("kaikos-tema"); } catch (_) {}
+  document.documentElement.dataset.theme = tema || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const kutu = document.getElementById("icerik");
+  const k = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const sayi = x => String(x).replace(".", ",");
+  const yuzde = (a, b) => b ? "%" + Math.round(100 * a / b) : "–";
+  const AY = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
+  const tarih = s => s ? `${+s.slice(8,10)} ${AY[+s.slice(5,7) - 1]}` : "";
+  let d;
+  try {
+    const r = await fetch("/api/istatistik", {cache: "no-store"});
+    d = await r.json(); if (!r.ok) throw new Error(d.hata);
+  } catch (e) { kutu.innerHTML = `<p class="bos">İstatistikler alınamadı. ${k(e.message)}</p>`; return; }
+  if (!d.toplam) { kutu.innerHTML = '<p class="kutu bos">Henüz soru sorulmamış. İlk sorudan sonra sayılar burada görünür.</p>'; return; }
+
+  const kart = (ad, deger, alt) => `<div class="kutu"><div class="ad">${ad}</div><div class="deger">${deger}</div><div class="alt">${alt}</div></div>`;
+  const cubuklar = l => { const m = Math.max(...l.map(x => x.sayi)); return l.map(x => `<div class="satir"><div><span>${k(x.ad)}</span><b>${x.sayi}</b></div><i style="width:${100 * x.sayi / m}%"></i></div>`).join(""); };
+  const liste = (l, f, bos) => l.length ? `<ul>${l.map(f).join("")}</ul>` : `<p class="bos">${bos}</p>`;
+  const enCok = Math.max(1, ...d.gunluk.map(g => g.sayi));
+
+  kutu.innerHTML = `
+  <div class="sayilar">
+    ${kart("Toplam soru", d.toplam, `bugün ${d.bugun}, ${d.oturum} sohbet`)}
+    ${kart("Beğeni oranı", yuzde(d.begeni, d.oy), d.oy ? `${d.oy} oyun ${d.begeni} tanesi olumlu` : "henüz oy yok")}
+    ${kart("Cevapsız kalan", yuzde(d.cevapsiz, d.cevaplanan), `${d.cevaplanan} cevabın ${d.cevapsiz} tanesi (tahmini)`)}
+    ${kart("Cevap süresi", d.medyan_sure == null ? "–" : sayi(d.medyan_sure) + " sn", "ortanca değer")}
+  </div>
+  <div class="kutu"><h2>Son 14 günde sorulan sorular</h2>
+    <div class="gunler">${d.gunluk.map(g => `<div class="gun" tabindex="0" aria-label="${tarih(g.gun)}: ${g.sayi} soru"><span class="n">${g.sayi === enCok && g.sayi ? g.sayi : ""}</span><i style="height:${g.sayi ? Math.max(3, 82 * g.sayi / enCok) : 0}%"></i><span class="ipucu">${tarih(g.gun)}: ${g.sayi} soru</span></div>`).join("")}</div>
+    <div class="eksen"><span>${tarih(d.gunluk[0].gun)}</span><span>${tarih(d.gunluk[d.gunluk.length - 1].gun)}</span></div>
+  </div>
+  <div class="iki">
+    <div class="kutu"><h2>Konulara göre</h2>${d.alanlar.length ? cubuklar(d.alanlar) : '<p class="bos">Veri yok.</p>'}</div>
+    <div class="kutu"><h2>En çok bakılan belgeler</h2>${d.belgeler.length ? cubuklar(d.belgeler) : '<p class="bos">Veri yok.</p>'}</div>
+    <div class="kutu"><h2>Cevapsız kalan son sorular</h2>${liste(d.son_cevapsiz, x => `<li>${k(x.soru)}<small>${tarih(x.zaman)}</small></li>`, "Cevapsız kalan soru yok.")}</div>
+    <div class="kutu"><h2>Beğenilmeyen cevaplar</h2>${liste(d.son_olumsuz, x => `<li>${k(x.soru)}<small>${[tarih(x.zaman), x.neden, x.yorum].filter(Boolean).map(k).join(" · ")}</small></li>`, "Beğenilmeyen cevap yok.")}</div>
+  </div>`;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Sık sorulan sorular (24.12.2026). Her satır: soru | kod
+Yandal programına ne zaman başvurulur? | SSS-01
+Yandal programına hangi öğrenciler başvurur? | SSS-02
+Yandal programını tamamlayanlara verilen belge diploma yerine geçer mi? | SSS-03
+Yandal programında kaç ders almam gerekir? | SSS-04
+Yandal programına başvuran öğrencilerin not ortalaması kaç olmalıdır? | SSS-05
+Bir öğrenci birden fazla yandal programına başvurabilir mi? | SSS-06
+Yandal programına devam eden öğrenciler aynı zamanda çift anadal programına kayıt olabilirler mi? | SSS-07
+Yandal programından kaydı silinen öğrenci yeniden aynı yandala başvurabilir mi? | SSS-08
+Üniversitenin Yönetim Bilişim Sistemleri bölümünde hangi dersler veriliyor ve bölümün araştırma alanları nelerdir? | SSS-09
+Kampüste bireysel çalışabileceğim, akşam saatlerinde açık bir alan var mı? | SSS-10
+Bir dersten başarısız olduğumda mezuniyetim nasıl etkilenir? | SSS-11
+Üretim süreçlerinde yapay zekâ kullanmak isteyen bir firma olarak hangi araştırma merkezleriyle iletişime geçebilirim? | SSS-12
