@@ -1,0 +1,17 @@
+id,onceki_soru,takip_sorusu,cozumde_olmali,cevapta_olmali,aciklama
+T01,Erasmus öğrenim hareketliliğinde aylık hibe ne kadar?,Peki staj için en az kaç gün gitmem gerekiyor?,erasmus|staj,60,Erasmus stajı en az 60 gün
+T02,YBS bitirme projesi posteri hangi boyutta olmalı?,O bölümün başkanı kim?,ybs/yönetim bilişim|başkan,peker,Doç. Dr. Serhat Peker
+T03,Psikoloji bölüm başkanı kim?,Peki sosyolojinin?,sosyoloji|başkan,talimciler,Prof. Dr. Ahmet Talimciler
+T04,Kütüphane kaçta açılıp kapanıyor?,Yazın da aynı mı?,kütüphane|yaz,16.45/16:45,Yaz döneminde 09.00-16.45
+T05,Yandala başvurmak için ortalamam kaç olmalı?,Sonradan düşerse ne olur?,yandal/yan dal,60,AGNO 60'ın altına düşerse kayıt silinir
+T06,Kısmi zamanlı öğrenci olarak haftada en fazla kaç saat çalışabilirim?,Günde en fazla kaç saat peki?,kısmi zamanlı|gün,4,Günde en fazla 4 saat
+T07,Yönetim Bilişim Sistemleri'nin 2026 YKS taban puanı kaç?,DGS ile olsaydı?,dgs|ybs/yönetim bilişim,"266,18","DGS 2026 taban puanı 266,18132"
+T08,Hastalandım ve sınava giremedim ne yapmalıyım?,Raporu ne kadar süre içinde teslim etmem lazım?,rapor,üç/3,Üç iş günü
+T09,Kütüphane hafta sonu açık mı?,Bilgisayar Mühendisliği bölüm başkanı kim?,bilgisayar mühendisliği|başkan,orhan,Konu değişti; önceki konu karışmamalı (Prof. Dr. Orhan Er)
+T10,Güz dönemi final sınavları ne zaman?,Bütünlemeler ne zaman peki?,bütünleme,25|ocak,25-29 Ocak 2027
+T11,Hukuk Fakültesinin 2026 taban puanı kaç?,Peki psikolojinin?,psikoloji|taban,"377,31938","Psikoloji 2026: 377,31938"
+T12,İşletme bölüm başkanı kim?,Ya iktisatın?,iktisat|başkan,akdede,İktisat bölüm başkanı (bolum_iktisat)
+T13,İşletme bölüm başkanı kim?,Emin misin?,işletme|başkan,akgün,Aynı soruyu yeniden cevaplamalı: Prof. Dr. Ali İhsan Akgün (vekil)
+T14,Kütüphane kaçta açılıp kapanıyor?,Bunu nereden biliyorsun?,kütüphane,20.45/20:45,Kütüphane kaynağıyla aynı cevabı vermeli
+T15,"ISL/AD207 kodlu Karar Analizine Giriş dersini almak istiyorum ancak MIS 349 Bilişim Güvenliği Yönetimi dersi ile aynı saatte olduğu için, ders uzaktan eğitim olmasına rağmen, sistem dersi eklememe izin vermiyor. Bu dersi alabilmem için bir çözüm var mı?",peki ne zaman başvurmam lazım,çakış/aynı saat,22,Çakışan dersi danışman ekle-bırak haftasında ekler: bahar 22-26 Şubat 2027
+T16,"Kaydımı dondurmak istiyorum, hangi durumlarda olur?",Nereye başvuracağım?,dondur,birim/fakülte,Kayıtlı olunan akademik birime

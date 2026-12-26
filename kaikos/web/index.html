@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kaikos</title>
 <meta name="description" content="İzmir Bakırçay Üniversitesi bilgi asistanı">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231F7A6A'/%3E%3Cpath d='M16 4a12 12 0 0 1 0 24a8 12 0 0 0 0-24z' fill='%23B0683D'/%3E%3C/svg%3E">
 <style>
+@font-face{font-family:"Instrument Sans"; src:url("/varlik/instrument-sans-latin-ext-wght-normal.woff2") format("woff2"); font-weight:400 700; font-display:swap;
+  unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"Instrument Sans"; src:url("/varlik/instrument-sans-latin-wght-normal.woff2") format("woff2"); font-weight:400 700; font-display:swap;
+  unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
 :root{
   --zemin:#F4F7F7; --yuzey:#FFFFFF; --murekkep:#132328; --soluk:#56686F; --cizgi:#D9E3E4;
   --patina:#1F7A6A; --patina-koyu:#175E52; --patina-acik:#E2F0EC; --bakir:#B0683D;
@@ -80,7 +81,7 @@ main{overflow-y:auto; scroll-behavior:smooth}
   margin:0 0 .9rem; max-width:18ch; text-wrap:balance;
 }
 .karsilama .giris{color:var(--soluk); margin:0 0 2.5rem; max-width:52ch}
-.oneri-gruplari{display:grid; grid-template-columns:repeat(3, 1fr); gap:1.75rem}
+.oneri-gruplari{display:grid; grid-template-columns:repeat(2, 1fr); gap:1.5rem 1.75rem}
 .oneri-grubu h2{font-size:.875rem; font-weight:600; margin:0 0 .6rem; color:var(--murekkep)}
 .oneri-grubu ul{list-style:none; margin:0; padding:0; display:grid; gap:.4rem}
 .oneri{
@@ -109,6 +110,7 @@ main{overflow-y:auto; scroll-behavior:smooth}
 .govde p:last-child, .govde ul:last-child, .govde ol:last-child{margin-bottom:0}
 .govde ul, .govde ol{margin:0 0 .75rem; padding-left:1.25rem}
 .govde li{margin:.2rem 0}
+.govde li > ul, .govde li > ol{margin:.2rem 0}
 .govde li::marker{color:var(--soluk)}
 .govde strong{font-weight:600}
 .govde a{color:var(--patina-koyu)}
@@ -164,6 +166,15 @@ main{overflow-y:auto; scroll-behavior:smooth}
 .eylem[aria-pressed="true"]{color:var(--patina-koyu)}
 .eylem:disabled{cursor:default}
 .eylem:disabled:not([aria-pressed="true"]){opacity:.45}
+.neden{margin-top:.5rem; padding:.8rem .9rem; border:1px solid var(--cizgi); border-radius:14px; background:var(--yuzey)}
+.neden p{margin:0 0 .55rem; font-size:.875rem; font-weight:500}
+.neden-secenekler{display:flex; flex-wrap:wrap; gap:.4rem}
+.neden-secenekler button{height:2.25rem; padding:0 .8rem; border:1px solid var(--cizgi); border-radius:999px; background:transparent; font-size:.8125rem; cursor:pointer}
+.neden-secenekler button:hover{border-color:var(--patina)}
+.neden-secenekler button[aria-pressed="true"]{background:var(--patina-acik); border-color:var(--patina); color:var(--patina-koyu); font-weight:500}
+.neden-alt{display:flex; gap:.5rem; margin-top:.6rem}
+.neden-alt input{flex:1; min-width:0; height:2.25rem; padding:0 .75rem; border:1px solid var(--cizgi); border-radius:10px; background:var(--zemin); color:inherit; font:inherit; font-size:.875rem}
+.neden-alt .metin-dugme{width:auto; padding:0 .8rem}
 .sure{margin-left:auto; font-variant-numeric:tabular-nums}
 
 /* yazma alanı */
@@ -234,9 +245,8 @@ main{overflow-y:auto; scroll-behavior:smooth}
         <div class="oneri-grubu">
           <h2>Aday öğrenci</h2>
           <ul>
-            <li><button class="oneri" type="button">Üniversitede hangi fakülteler var?</button></li>
-            <li><button class="oneri" type="button">İngilizce hazırlık sınıfı zorunlu mu?</button></li>
             <li><button class="oneri" type="button">Yönetim Bilişim Sistemleri'nin taban puanı kaç?</button></li>
+            <li><button class="oneri" type="button">İngilizce hazırlık sınıfı zorunlu mu?</button></li>
           </ul>
         </div>
         <div class="oneri-grubu">
@@ -244,14 +254,19 @@ main{overflow-y:auto; scroll-behavior:smooth}
           <ul>
             <li><button class="oneri" type="button">Kurumlar arası yatay geçiş şartları neler?</button></li>
             <li><button class="oneri" type="button">Bütünleme sınavına kimler girebilir?</button></li>
-            <li><button class="oneri" type="button">Güz dönemi ara sınavları ne zaman?</button></li>
+          </ul>
+        </div>
+        <div class="oneri-grubu">
+          <h2>Bölümler ve Erasmus</h2>
+          <ul>
+            <li><button class="oneri" type="button">Erasmus öğrenim hareketliliğinde aylık hibe ne kadar?</button></li>
+            <li><button class="oneri" type="button">YBS bitirme projesi posteri hangi boyutta olmalı?</button></li>
           </ul>
         </div>
         <div class="oneri-grubu">
           <h2>Kampüs yaşamı</h2>
           <ul>
             <li><button class="oneri" type="button">Kütüphane kaçta açılıp kapanıyor?</button></li>
-            <li><button class="oneri" type="button">Kampüse nasıl ulaşabilirim?</button></li>
             <li><button class="oneri" type="button">Öğrenci topluluğu nasıl kurulur?</button></li>
           </ul>
         </div>
@@ -305,6 +320,19 @@ main{overflow-y:auto; scroll-behavior:smooth}
         <span class="tesekkur" hidden>Teşekkürler, kaydedildi.</span>
         <span class="sure"></span>
       </div>
+      <form class="neden" hidden>
+        <p>Sorun neydi?</p>
+        <div class="neden-secenekler">
+          <button type="button" data-neden="yanlis" aria-pressed="false">Yanlış bilgi</button>
+          <button type="button" data-neden="eksik" aria-pressed="false">Eksik</button>
+          <button type="button" data-neden="eski" aria-pressed="false">Eski bilgi</button>
+          <button type="button" data-neden="diger" aria-pressed="false">Diğer</button>
+        </div>
+        <div class="neden-alt">
+          <input type="text" maxlength="300" placeholder="Doğrusu ne olmalıydı? (isteğe bağlı)" aria-label="Açıklama">
+          <button class="metin-dugme" type="submit">Gönder</button>
+        </div>
+      </form>
     </div>
   </article>
 </template>
@@ -334,9 +362,16 @@ main{overflow-y:auto; scroll-behavior:smooth}
   const akisEl = $("#akis"), mesajlarEl = $("#mesajlar"), karsilama = $("#karsilama");
   const form = $("#form"), girdi = $("#soru"), gonder = $("#gonder"), sayac = $("#sayac"), kisisel = $("#kisisel");
   const MAKS = 1000;
-  const oturum = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).slice(0, 32);
+  // Sohbet yalnızca bu sekmede saklanır: sayfa yenilenince kaybolmaz, sekme kapanınca silinir (ortak bilgisayarlar için)
+  const SAKLA = "kaikos-sohbet";
+  let saklanan = {};
+  try { saklanan = JSON.parse(sessionStorage.getItem(SAKLA)) || {}; } catch (_) {}
+  const yeniOturum = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).slice(0, 32);
+  let oturum = saklanan.oturum || yeniOturum();
 
   let gecmis = [];          // [{rol, metin}] tamamlanmış soru-cevaplar
+  let kayitlar = [];        // ekranda duran cevaplar; sayfa yenilenince geri çizilir
+  const sakla = () => { try { sessionStorage.setItem(SAKLA, JSON.stringify({oturum, kayitlar: kayitlar.slice(-20)})); } catch (_) {} };
   let aktif = null;         // {denetleyici} süren istek
   let sayacNo = 0;
 
@@ -397,7 +432,7 @@ main{overflow-y:auto; scroll-behavior:smooth}
 
   $("#yeni").addEventListener("click", () => {
     if (aktif) aktif.denetleyici.abort();
-    gecmis = []; mesajlarEl.replaceChildren(); karsilama.hidden = false;
+    gecmis = []; kayitlar = []; oturum = yeniOturum(); sakla(); mesajlarEl.replaceChildren(); karsilama.hidden = false;
     girdi.value = ""; girdiGuncelle(); girdi.focus();
     akisEl.scrollTop = 0;
   });
@@ -415,6 +450,11 @@ main{overflow-y:auto; scroll-behavior:smooth}
   /* ---------- markdown (küçük ve güvenli) ---------- */
   const kacis = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function satirIci(s, enFazla) {
+    s = s.replace(/\s*\[(?:NOT|HESAP|KAYNAKLAR?|SORU|Kaynaklar yok|Talimatlar)(?:\s*[\/,]\s*(?:NOT|HESAP))*\]/gi, "");  // model bazen kaynak yerine bunları yazıyor
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m, ad, url) => ad === url ? url : `${ad} (${url})`);
+    // Model bazen hesabı LaTeX ile yazıyor: $500 \text{ TL} \times 3$ -> 500 TL × 3
+    if (s.includes("\\") || /\$[\d\s.,+=()×*-]+\$/.test(s)) s = s.replace(/\$([^$]+)\$/g, "$1").replace(/\\text\{([^}]*)\}/g, "$1")
+      .replace(/\\times/g, "×").replace(/\\cdot/g, "·").replace(/\\%/g, "%").replace(/\\approx/g, "≈");
     s = kacis(s);
     s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
     s = s.replace(/(https?:\/\/[^\s<)\]]+[^\s<)\].,;:!?])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
@@ -426,21 +466,31 @@ main{overflow-y:auto; scroll-behavior:smooth}
     return s;
   }
   function md(metin, enFazla) {
-    let html = "", liste = null, paragraf = [];
+    let html = "", paragraf = [], bosluk = false;
+    const listeler = [];  // açık listeler (iç içe): [{tip, girinti}]; her birinin son <li>'si açık durur
+    const ust = () => listeler[listeler.length - 1];
     const pKapat = () => { if (paragraf.length) { html += "<p>" + paragraf.map(l => satirIci(l, enFazla)).join("<br>") + "</p>"; paragraf = []; } };
-    const lKapat = () => { if (liste) { html += `</${liste}>`; liste = null; } };
+    const birKapat = () => { html += `</li></${listeler.pop().tip}>`; };
+    const lKapat = () => { while (listeler.length) birKapat(); };
     for (const ham of metin.split("\n")) {
-      const l = ham.trimEnd(); let m;
-      if ((m = l.match(/^\s*[-*•]\s+(.*)$/))) {
-        pKapat(); if (liste !== "ul") { lKapat(); html += "<ul>"; liste = "ul"; }
-        html += "<li>" + satirIci(m[1], enFazla) + "</li>";
-      } else if ((m = l.match(/^\s*(\d{1,2})[.)]\s+(.*)$/))) {
-        pKapat(); if (liste !== "ol") { lKapat(); html += `<ol start="${m[1]}">`; liste = "ol"; }
-        html += "<li>" + satirIci(m[2], enFazla) + "</li>";
+      const l = ham.replace(/\t/g, "    ").trimEnd(); let m;
+      if (!l) { pKapat(); bosluk = true; continue; }
+      const girinti = l.length - l.trimStart().length;
+      if ((m = l.match(/^\s*(?:([-*•])|(\d{1,2})[.)])\s+(.*)$/))) {
+        const tip = m[1] ? "ul" : "ol";
+        pKapat();
+        while (listeler.length > 1 && girinti < ust().girinti) birKapat();
+        if (ust() && girinti <= ust().girinti + 1 && ust().tip !== tip) birKapat();
+        if (!ust() || girinti > ust().girinti + 1) {
+          html += tip === "ol" ? `<ol start="${m[2]}">` : "<ul>";
+          listeler.push({tip, girinti});
+        } else html += "</li>";
+        html += "<li>" + satirIci(m[3], enFazla);
       } else if ((m = l.match(/^#{1,4}\s+(.*)$/))) {
         pKapat(); lKapat(); html += '<p class="ara-baslik">' + satirIci(m[1], enFazla) + "</p>";
-      } else if (!l.trim()) { pKapat(); lKapat(); }
+      } else if (listeler.length && girinti >= 2 && !bosluk) html += "<br>" + satirIci(l.trim(), enFazla);
       else { lKapat(); paragraf.push(l); }
+      bosluk = false;
     }
     pKapat(); lKapat();
     return html;
@@ -469,22 +519,23 @@ main{overflow-y:auto; scroll-behavior:smooth}
   }
 
   /* ---------- soru sor ---------- */
+  function mesajEkle(soru) {
+    const k = document.createElement("div");
+    k.className = "mesaj-kullanici"; k.textContent = soru;
+    const a = $("#sablon-asistan").content.firstElementChild.cloneNode(true);
+    mesajlarEl.append(k, a);
+    return {no: ++sayacNo, k, a};
+  }
+
   async function sor(soru) {
     if (aktif) return;
     karsilama.hidden = true;
-    const no = ++sayacNo;
-
-    const k = document.createElement("div");
-    k.className = "mesaj-kullanici"; k.textContent = soru;
-    mesajlarEl.append(k);
-
-    const a = $("#sablon-asistan").content.firstElementChild.cloneNode(true);
-    mesajlarEl.append(a);
+    const benimOturum = oturum;
+    const {no, k, a} = mesajEkle(soru);
     altaKaydir();
 
     const asama = $(".asama", a), asamaMetni = $(".asama-metni", a), govde = $(".govde", a);
-    const kaynakKutusu = $(".kaynaklar", a), liste = $(".kaynak-listesi", a), digerDugme = $(".diger-dugme", a);
-    let kaynaklar = [], metin = "", cevapId = null, sure = null, hata = null, yonlendirme = false, cizimBekliyor = false;
+    let kaynaklar = [], metin = "", anlasilan = "", cevapId = null, sure = null, hata = null, sohbet = false, cizimBekliyor = false;
 
     const ciz = () => {
       cizimBekliyor = false;
@@ -502,7 +553,7 @@ main{overflow-y:auto; scroll-behavior:smooth}
     try {
       const r = await fetch("/api/sor", {
         method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({soru, gecmis: gecmis.slice(-6), oturum}),
+        body: JSON.stringify({soru, gecmis: gecmis.slice(-20), oturum}),
         signal: denetleyici.signal,
       });
       if (!r.ok || !r.body) {
@@ -524,8 +575,7 @@ main{overflow-y:auto; scroll-behavior:smooth}
           const o = JSON.parse(veri);
           if (o.tur === "asama") asamaMetni.textContent = o.metin;
           else if (o.tur === "arama") {
-            const p = $(".anlasilan", a); p.hidden = false;
-            p.innerHTML = "Şöyle anladım: <q></q>"; $("q", p).textContent = o.soru;
+            anlasilan = o.soru; anlasilanGoster(a, anlasilan);
           }
           else if (o.tur === "kaynaklar") kaynaklar = o.liste;
           else if (o.tur === "parca") {
@@ -533,7 +583,7 @@ main{overflow-y:auto; scroll-behavior:smooth}
             metin += o.metin; cizimIste();
           }
           else if (o.tur === "hata") hata = o.metin;
-          else if (o.tur === "bitti") { cevapId = o.id; sure = o.sure; yonlendirme = o.yonlendirme; }
+          else if (o.tur === "bitti") { cevapId = o.id; sure = o.sure; sohbet = o.sohbet; }
         }
       }
     } catch (e) {
@@ -561,9 +611,29 @@ main{overflow-y:auto; scroll-behavior:smooth}
     if (durduruldu) {
       const p = document.createElement("p"); p.className = "durduruldu";
       p.textContent = metin ? "Cevap durduruldu." : "Soru durduruldu.";
-      $(".icerik", a).insertBefore(p, kaynakKutusu);
+      $(".icerik", a).insertBefore(p, $(".kaynaklar", a));
       if (!metin) return;
     }
+    const kayit = {soru, metin, anlasilan, kaynaklar, cevapId, sure, sohbet, yarim: durduruldu || !!hata};
+    tamamla(a, no, kayit);
+    if (benimOturum === oturum) { kayitlar.push(kayit); gecmiseEkle(kayit); sakla(); }
+    if (altaYakin()) altaKaydir();
+  }
+
+  const anlasilanGoster = (a, soru) => {
+    const p = $(".anlasilan", a); p.hidden = false;
+    const ekli = soru.split("\nYalnızca şunu soruyorum: ")[1];  // önceki soru eklendiyse uzun metni ekrana basma
+    p.innerHTML = (ekli ? "Önceki sorunla birlikte: " : "Şöyle anladım: ") + "<q></q>"; $("q", p).textContent = ekli || soru;
+  };
+  // Selamlaşma ve yarım kalan cevaplar takip sorusu çözümüne girmez
+  const gecmiseEkle = x => {
+    if (!x.sohbet && !x.yarim) gecmis.push({rol: "kullanici", metin: x.soru}, {rol: "asistan", metin: x.metin.slice(0, 2000)});  // sunucu sınırı 6000; takip için başı yeterli
+  };
+
+  /* ---------- biten cevap: kaynaklar, atıflar, geri bildirim ---------- */
+  function tamamla(a, no, kayit) {
+    const {metin, kaynaklar, cevapId, sure, sohbet} = kayit;
+    const govde = $(".govde", a), kaynakKutusu = $(".kaynaklar", a), liste = $(".kaynak-listesi", a), digerDugme = $(".diger-dugme", a);
 
     // Kaynaklar: cevapta atıf yapılanlar önde; diğerleri katlanmış
     if (kaynaklar.length) {
@@ -604,7 +674,7 @@ main{overflow-y:auto; scroll-behavior:smooth}
 
     // Eylemler
     const eylemler = $(".eylemler", a); eylemler.hidden = false;
-    if (sure != null) $(".sure", a).textContent = `${String(sure).replace(".", ",")} sn`;
+    if (sure != null && !sohbet) $(".sure", a).textContent = `${String(sure).replace(".", ",")} sn`;
     const kopyala = $(".kopyala", a);
     kopyala.addEventListener("click", async () => {
       try {
@@ -614,22 +684,51 @@ main{overflow-y:auto; scroll-behavior:smooth}
       } catch (_) { $("span", kopyala).textContent = "Kopyalanamadı"; }
     });
     const begen = $(".begen", a), begenme = $(".begenme", a);
-    if (!cevapId) { begen.hidden = true; begenme.hidden = true; }
-    const oyla = async (puan, dugme) => {
-      dugme.setAttribute("aria-pressed", "true");
-      begen.disabled = true; begenme.disabled = true;
-      $(".tesekkur", a).hidden = false;
+    if (!cevapId || sohbet) { begen.hidden = true; begenme.hidden = true; }
+    const neden = $(".neden", a), tesekkur = $(".tesekkur", a);
+    const bildir = async govdesi => {
+      tesekkur.hidden = false;
       try {
-        await fetch("/api/geri-bildirim", {method: "POST", headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({id: cevapId, puan})});
-      } catch (_) { $(".tesekkur", a).textContent = "Kaydedilemedi."; }
+        const r = await fetch("/api/geri-bildirim", {method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({id: cevapId, ...govdesi})});
+        if (!r.ok) throw 0;
+        tesekkur.textContent = "Teşekkürler, kaydedildi.";
+      } catch (_) { tesekkur.textContent = "Kaydedilemedi."; }
     };
-    begen.addEventListener("click", () => oyla(1, begen));
-    begenme.addEventListener("click", () => oyla(-1, begenme));
-
-    if (metin && !durduruldu) gecmis.push({rol: "kullanici", metin: soru}, {rol: "asistan", metin});
-    if (altaYakin()) altaKaydir();
+    const oyGoster = puan => {
+      (puan === 1 ? begen : begenme).setAttribute("aria-pressed", "true");
+      begen.disabled = true; begenme.disabled = true;
+    };
+    const oyla = puan => { oyGoster(puan); kayit.oy = puan; sakla(); bildir({puan}); };
+    if (kayit.oy) oyGoster(kayit.oy);
+    begen.addEventListener("click", () => oyla(1));
+    begenme.addEventListener("click", () => {
+      oyla(-1); neden.hidden = false; neden.scrollIntoView({block: "nearest", behavior: "smooth"});
+    });
+    neden.addEventListener("click", e => {
+      const b = e.target.closest("[data-neden]"); if (!b) return;
+      neden.querySelectorAll("[data-neden]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    });
+    neden.addEventListener("submit", e => {
+      e.preventDefault();
+      const secili = $('[data-neden][aria-pressed="true"]', neden), yorum = $("input", neden).value.trim();
+      neden.hidden = true;
+      if (secili || yorum) bildir({puan: -1, neden: secili ? secili.dataset.neden : "diger", yorum});
+    });
   }
+
+  /* ---------- yenilenen sayfada sohbeti geri getir ---------- */
+  for (const x of saklanan.kayitlar || []) {
+    try {
+      const {no, a} = mesajEkle(x.soru);
+      $(".asama", a).hidden = true;
+      if (x.anlasilan) anlasilanGoster(a, x.anlasilan);
+      $(".govde", a).innerHTML = md(x.metin, x.kaynaklar.length);
+      tamamla(a, no, x);
+      kayitlar.push(x); gecmiseEkle(x);
+    } catch (_) {}
+  }
+  if (kayitlar.length) { karsilama.hidden = true; altaKaydir(); }
 
   girdiGuncelle();
   girdi.focus();
